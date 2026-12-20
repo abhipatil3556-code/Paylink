@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PayLink – pay ₹1 to unlock a link</title>
+<meta name="claude:search" content="A small pay-to-unlock link tool. The owner enters a link, UPI ID and price (₹1 or ₹5) and gets a shareable page. Visitors scan a UPI QR or tap Pay, then enter their transaction ID to reveal the link. Also known as a paywall link or paid link shortener.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1c1b18;--mu:#6b6a64;--ac:#0f766e;--ac2:#fff;--bd:#e2e0d8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15150f;--card:#201f19;--tx:#f1efe6;--mu:#a09e92;--ac:#2dd4bf;--ac2:#06201d;--bd:#34332a}}
+:root[data-theme="dark"]{--bg:#15150f;--card:#201f19;--tx:#f1efe6;--mu:#a09e92;--ac:#2dd4bf;--ac2:#06201d;--bd:#34332a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;justify-content:center;padding:20px 16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:22px;width:100%;max-width:420px;max-width:min(420px,100%)}
+h1{font-size:22px;margin:0 0 4px}p{margin:6px 0;color:var(--mu)}
+label{display:block;font-size:13px;color:var(--mu);margin:14px 0 4px}
+input{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font-size:16px}
+button,.btn{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;margin-top:14px;padding:13px;border:0;border-radius:10px;background:var(--ac);color:var(--ac2);font-size:16px;font-weight:600;cursor:pointer}
+.row{display:flex;gap:8px}.row button{margin-top:6px;background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+.row button.on{background:var(--ac);color:var(--ac2);border-color:var(--ac)}
+#qr{display:flex;justify-content:center;margin:16px 0;background:#fff;padding:12px;border-radius:12px}
+.amt{font-size:34px;font-weight:700;text-align:center}
+.out{word-break:break-all;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;font-size:14px;margin-top:10px}
+.err{color:#dc2626;font-size:14px;margin-top:8px}.note{font-size:12px;margin-top:16px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="card" id="app"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+var app=document.getElementById('app'),amount=1;
+function hex(s){return Array.from(new TextEncoder().encode(s)).map(function(b){return b.toString(16).padStart(2,'0')}).join('')}
+function unhex(h){var a=h.match(/../g)||[];return new TextDecoder().decode(new Uint8Array(a.map(function(x){return parseInt(x,16)})))}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+function creator(){
+app.innerHTML='<h1>Create a paid link</h1><p>Visitors pay ₹1 or ₹5 to see your link.</p>'+
+'<label>Title</label><input id="t" placeholder="My notes PDF">'+
+'<label>Link to unlock</label><input id="l" placeholder="https://…">'+
+'<label>Your UPI ID</label><input id="u" placeholder="name@upi">'+
+'<label>This page’s address (already filled)</label><input id="b" value="'+location.href.split('#')[0]+'">'+
+'<label>Price</label><div class="row"><button class="on" data-a="1">₹1</button><button data-a="5">₹5</button></div>'+
+'<button id="g">Create share link</button><div id="r"></div>';
+app.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){amount=+b.dataset.a;app.querySelectorAll('[data-a]').forEach(function(x){x.classList.toggle('on',x===b)})}});
+document.getElementById('g').onclick=function(){
+ var t=v('t'),l=v('l'),u=v('u'),r=document.getElementById('r');
+ if(!/^https?:\/\//i.test(l)||!/^[\w.\-]+@[\w.\-]+$/.test(u)){r.innerHTML='<div class="err">Enter a valid link (https://…) and UPI ID.</div>';return}
+ var tok='p'+hex(JSON.stringify({t:t||'Unlock link',l:l,u:u,a:amount}));
+ var url=v('b').split('#')[0]+'#'+tok;
+ r.innerHTML='<p>Share this link:</p><div class="out">'+esc(url)+'</div><button id="c">Copy link</button>';
+ document.getElementById('c').onclick=function(){var b=this;try{navigator.clipboard.writeText(url).then(function(){b.textContent='Copied ✓'},function(){sel()})}catch(e){sel()}function sel(){var o=document.querySelector('.out'),g=window.getSelection(),n=document.createRange();n.selectNodeContents(o);g.removeAllRanges();g.addRange(n);b.textContent='Selected – long-press and Copy'}}
+}}
+function v(id){return document.getElementById(id).value.trim()}
+
+function buyer(d){
+ var upi='upi://pay?pa='+encodeURIComponent(d.u)+'&pn='+encodeURIComponent(d.t)+'&am='+d.a+'&cu=INR&tn='+encodeURIComponent('Unlock link');
+ app.innerHTML='<h1>'+esc(d.t)+'</h1><p>Pay to unlock the link.</p><div class="amt">₹'+d.a+'</div>'+
+ '<div id="qr"></div><a class="btn" href="'+esc(upi)+'">Pay with UPI app</a>'+
+ '<label>After paying, enter the 12-digit UPI transaction ID</label><input id="x" inputmode="numeric" maxlength="12" placeholder="123456789012">'+
+ '<button id="k">I’ve paid – unlock</button><div id="e"></div>'+
+ '<p class="note">Payments go straight to '+esc(d.u)+'. The owner can check the transaction ID in their UPI app.</p>';
+ try{new QRCode(document.getElementById('qr'),{text:upi,width:180,height:180})}catch(e){}
+ document.getElementById('k').onclick=function(){
+  var x=v('x');
+  if(!/^\d{12}$/.test(x)){document.getElementById('e').innerHTML='<div class="err">Enter the 12-digit transaction ID from your UPI app.</div>';return}
+  app.innerHTML='<h1>Unlocked ✓</h1><p>Thanks for paying.</p><a class="btn" href="'+esc(d.l)+'" rel="noopener">Open link</a>'
+ }
+}
+function route(){
+ var h=location.hash.slice(1);
+ if(h[0]==='p'){try{var d=JSON.parse(unhex(h.slice(1)));if(d.l&&d.u){buyer(d);return}}catch(e){}}
+ creator()
+}
+window.addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>
